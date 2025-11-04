@@ -61,7 +61,7 @@ private:
     map<string, Book> books;
     vector<Transaction> transactions;
     vector<pair<int, string>> loginStack; // (privilege, userID)
-    map<string, string> selectedBooks; // userID -> ISBN
+    vector<string> selectedBooks; // ISBN selected by each login stack entry
     vector<string> logs;
     
     bool isLoggedIn() {
@@ -279,6 +279,7 @@ public:
         }
         
         loginStack.push_back({u.privilege, userID});
+        selectedBooks.push_back(""); // No book selected initially
     }
     
     void logout() {
@@ -287,12 +288,8 @@ public:
             return;
         }
         
-        string user = getCurrentUser();
         loginStack.pop_back();
-        
-        if (!isLoggedIn() || getCurrentUser() != user) {
-            selectedBooks.erase(user);
-        }
+        selectedBooks.pop_back();
     }
     
     void registerUser(const string& userID, const string& password, const string& username) {
@@ -573,7 +570,7 @@ public:
             books[ISBN] = b;
         }
         
-        selectedBooks[getCurrentUser()] = ISBN;
+        selectedBooks[selectedBooks.size() - 1] = ISBN;
     }
     
     void modify(const vector<pair<string, string>>& params) {
@@ -582,13 +579,12 @@ public:
             return;
         }
         
-        string user = getCurrentUser();
-        if (selectedBooks.find(user) == selectedBooks.end()) {
+        if (selectedBooks.empty() || selectedBooks[selectedBooks.size() - 1].empty()) {
             cout << "Invalid" << endl;
             return;
         }
         
-        string ISBN = selectedBooks[user];
+        string ISBN = selectedBooks[selectedBooks.size() - 1];
         
         set<string> paramTypes;
         string newISBN = "";
@@ -664,7 +660,13 @@ public:
             books.erase(ISBN);
             strcpy(book.ISBN, newISBN.c_str());
             books[newISBN] = book;
-            selectedBooks[user] = newISBN;
+            
+            // Update all login instances that have this book selected
+            for (size_t i = 0; i < selectedBooks.size(); i++) {
+                if (selectedBooks[i] == ISBN) {
+                    selectedBooks[i] = newISBN;
+                }
+            }
         }
     }
     
@@ -674,8 +676,7 @@ public:
             return;
         }
         
-        string user = getCurrentUser();
-        if (selectedBooks.find(user) == selectedBooks.end()) {
+        if (selectedBooks.empty() || selectedBooks[selectedBooks.size() - 1].empty()) {
             cout << "Invalid" << endl;
             return;
         }
@@ -685,7 +686,7 @@ public:
             return;
         }
         
-        string ISBN = selectedBooks[user];
+        string ISBN = selectedBooks[selectedBooks.size() - 1];
         Book& book = books[ISBN];
         book.quantity += quantity;
         
